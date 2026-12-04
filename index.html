@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR V08.3</title><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR V08.4</title><style>
 html,body{width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#111}
 body{margin:0;color:#fff;font:16px system-ui,Segoe UI,Roboto,sans-serif}
 canvas{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;display:block;touch-action:none;max-width:none!important;max-height:none!important}
@@ -15,7 +15,7 @@ button[disabled]{opacity:.6}
 <script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js" async crossorigin="anonymous" data-preload-chunks="slam"></script>
 </head><body>
 <canvas id="camera"></canvas>
-<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR V08.3</div><div id="msg">Carregando motor...</div><small id="diag"></small></div></div>
+<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR V08.4</div><div id="msg">Carregando motor...</div><small id="diag"></small></div></div>
 <div id="controls"><button id="start" class="hidden" disabled>Iniciar câmera</button><button id="retryVideo" class="hidden">Reproduzir vídeos</button><button id="reset" class="hidden">Reencontrar QR</button></div>
 <script>
 const msg=document.getElementById('msg');
@@ -36,14 +36,22 @@ function targetPose({detail:d}){
  if(!boxGroup||!d||d.name!==TARGET||!d.position||!d.rotation)return;
  if(!placed)status('QR reconhecido. Preparando vídeos...');
  const p=new THREE.Vector3(d.position.x,d.position.y,d.position.z);
- const q=new THREE.Quaternion(d.rotation.x,d.rotation.y,d.rotation.z,d.rotation.w).normalize();
+ const markerQ=new THREE.Quaternion(d.rotation.x,d.rotation.y,d.rotation.z,d.rotation.w).normalize();
+ // QR lies flat: align local Y to world up, preserve marker X heading.
+ const up=new THREE.Vector3(0,1,0);
+ const right=new THREE.Vector3(1,0,0).applyQuaternion(markerQ);
+ right.y=0;
+ if(right.lengthSq()<0.0001)return;
+ right.normalize();
+ const forward=new THREE.Vector3().crossVectors(right,up).normalize();
+ const q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,up,forward));
  const width=Number(d.scaledWidth || d.geometry?.scaledWidth || targetWidth || 1)*Number(d.scale);
  if(!Number.isFinite(width)||width<=0||![p.x,p.y,p.z,q.x,q.y,q.z,q.w].every(Number.isFinite))return;
  if(!tracked){samples=[];tracked=true;} lastSeen=performance.now();
  const prev=samples[samples.length-1];
  if(prev&&(p.distanceTo(prev.p)>width*.35||q.angleTo(prev.q)>.28||Math.abs(width/prev.width-1)>.25))samples=[];
  samples.push({p,q,width});if(samples.length>12)samples.shift();
- if(samples.length<1)return;
+ if(samples.length<8)return;
  const mean=new THREE.Vector3();let w=0;const rot=samples[0].q.clone();
  samples.forEach((v,i)=>{mean.add(v.p);w+=v.width;if(i)rot.slerp(v.q,1/(i+1));});mean.divideScalar(samples.length);w/=samples.length;
  desired={p:mean,q:rot,scale:w/MARKER_METERS};
