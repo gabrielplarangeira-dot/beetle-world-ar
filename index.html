@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR V08.1</title><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR V08.2</title><style>
 html,body{width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#111}
 body{margin:0;color:#fff;font:16px system-ui,Segoe UI,Roboto,sans-serif}
 canvas{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;display:block;touch-action:none;max-width:none!important;max-height:none!important}
@@ -15,7 +15,7 @@ button[disabled]{opacity:.6}
 <script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js" async crossorigin="anonymous" data-preload-chunks="slam"></script>
 </head><body>
 <canvas id="camera"></canvas>
-<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR V08.1</div><div id="msg">Carregando motor...</div></div></div>
+<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR V08.2</div><div id="msg">Carregando motor...</div></div></div>
 <div id="controls"><button id="start" class="hidden" disabled>Iniciar câmera</button><button id="reset" class="hidden">Reencontrar QR</button></div>
 <script>
 const msg=document.getElementById('msg');
@@ -26,7 +26,7 @@ let scene,camera,boxGroup,ready=false,placed=false;
 let video1,video2,video3;
 let tracked=false, trackingOK=false, samples=[], desired=null, opening=0, content, lastFrame=0, lastSeen=0;
 const TARGET='beetle-qr';
-const targetData={name:TARGET,type:'PLANAR',imagePath:new URL('./qr-target.jpg',location.href).href,metadata:null,properties:{left:0,top:0,width:640,height:640,originalWidth:640,originalHeight:640,isRotated:false}};
+const targetData={name:TARGET,type:'PLANAR',imagePath:new URL('./qr-target.jpg?v=20261204082',location.href).href,metadata:null,properties:{left:0,top:0,width:640,height:640,originalWidth:640,originalHeight:640,isRotated:false}};
 // The printed square including its white margin is 10 cm wide.
 const MARKER_METERS=.10;
 function targetPose({detail:d}){
