@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR V08</title><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR V08.1</title><style>
 html,body{width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#111}
 body{margin:0;color:#fff;font:16px system-ui,Segoe UI,Roboto,sans-serif}
 canvas{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;display:block;touch-action:none;max-width:none!important;max-height:none!important}
@@ -15,8 +15,8 @@ button[disabled]{opacity:.6}
 <script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js" async crossorigin="anonymous" data-preload-chunks="slam"></script>
 </head><body>
 <canvas id="camera"></canvas>
-<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR V08</div><div id="msg">Carregando motor...</div></div></div>
-<div id="controls"><button id="start" disabled>Iniciar câmera</button><button id="reset" class="hidden">Reencontrar QR</button></div>
+<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR V08.1</div><div id="msg">Carregando motor...</div></div></div>
+<div id="controls"><button id="start" class="hidden" disabled>Iniciar câmera</button><button id="reset" class="hidden">Reencontrar QR</button></div>
 <script>
 const msg=document.getElementById('msg');
 const startBtn=document.getElementById('start');
@@ -140,7 +140,7 @@ function playAll(){[video1,video2,video3].forEach(v=>{ if(!v) return; try{v.curr
 function stopAll(){[video1,video2,video3].forEach(v=>{ if(!v) return; v.pause(); });}
 
 function initAR(){
-  if(!ensurePortrait()){status('Vire o celular para a posição vertical e toque novamente.'); startBtn.disabled=false; return;}
+  if(!ensurePortrait()){status('Vire o celular para a posição vertical.'); startBtn.disabled=false; return;}
   setupViewport();
   try{
     XR8.XrController.configure({disableWorldTracking:false,imageTargetData:[targetData]});
@@ -160,17 +160,22 @@ function initAR(){
   }catch(e){status('Erro ao iniciar: '+e.message); startBtn.disabled=false;}
 }
 
-function onEngineReady(){ if(ready) return; ready=true; startBtn.disabled=false; status('Toque em “Iniciar câmera”.'); }
+let launching=false;
+function launch(){
+ if(!ready||launching)return;
+ if(!ensurePortrait()){status('Vire o celular para a posição vertical.');return;}
+ launching=true;startBtn.classList.add('hidden');status('Iniciando câmera...');
+ video1=mkVideo('./animation_01.mp4'); video2=mkVideo('./animation_02.mp4'); video3=mkVideo('./animation_03.mp4');
+ [video1,video2,video3].forEach(v=>{v.addEventListener('error',()=>status('Falha ao carregar '+v.getAttribute('src')));v.play().catch(()=>{});});
+ initAR();
+ setTimeout(()=>{if(!boxGroup){startBtn.disabled=false;startBtn.classList.remove('hidden');status('Se a câmera não abriu, toque para tentar novamente.');}},12000);
+}
+function onEngineReady(){if(ready)return;ready=true;launch();}
+window.addEventListener('resize',()=>{if(!launching)launch();});
+// A tentativa manual ocorre no gesto do usuário, sem recarregar a página.
+startBtn.onclick=(e)=>{e.stopImmediatePropagation();try{[video1,video2,video3].forEach(v=>v&&v.play().catch(()=>{}));if(XR8.isPaused && XR8.isPaused()) XR8.resume(); else {XR8.stop(); XR8.run({canvas,allowedDevices:XR8.XrConfig.device().ANY});}}catch(err){status('Autorize a câmera nas configurações do navegador e recarregue.');}};
 window.XR8 ? onEngineReady() : window.addEventListener('xrloaded',onEngineReady);
 setTimeout(()=>{if(!ready)status('Motor não carregou. Verifique a conexão e recarregue a página.')},30000);
-
-startBtn.addEventListener('click',()=>{
-  if(!ensurePortrait()){status('Vire o celular para a posição vertical.');return;}
-  startBtn.disabled=true;
-  video1=mkVideo('./animation_01.mp4'); video2=mkVideo('./animation_02.mp4'); video3=mkVideo('./animation_03.mp4');
-  [video1,video2,video3].forEach(v=>{v.addEventListener('error',()=>status('Falha ao carregar '+v.getAttribute('src')));v.play().catch(()=>{});});
-  initAR();
-});
 resetBtn.addEventListener('click',()=>{placed=false;tracked=false;samples=[];desired=null;if(boxGroup)boxGroup.visible=false;status('Aponte novamente para o QR.');});
 // O motor XR8 controla o framebuffer durante a sessão.
 
