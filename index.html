@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR V07</title><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR V07.1</title><style>
 html,body{width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#111}
 body{margin:0;color:#fff;font:16px system-ui,Segoe UI,Roboto,sans-serif}
 canvas{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;display:block;touch-action:none;max-width:none!important;max-height:none!important}
@@ -15,7 +15,7 @@ button[disabled]{opacity:.6}
 <script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js" async crossorigin="anonymous" data-preload-chunks="slam"></script>
 </head><body>
 <canvas id="camera"></canvas>
-<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR</div><div id="msg">Carregando motor...</div></div></div>
+<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR V07.1</div><div id="msg">Carregando motor...</div></div></div>
 <div id="controls"><button id="start" disabled>Iniciar câmera</button><button id="reset" class="hidden">Reposicionar</button></div>
 <script>
 const msg=document.getElementById('msg');
@@ -30,8 +30,9 @@ function setupViewport(){
   const dpr=Math.min(window.devicePixelRatio||1,2);
   const w=Math.max(1,Math.round(window.innerWidth*dpr));
   const h=Math.max(1,Math.round(window.innerHeight*dpr));
-  canvas.width=w; canvas.height=h;
-  canvas.style.width='100vw'; canvas.style.height='100vh';
+  if(canvas.width!==w) canvas.width=w;
+  if(canvas.height!==h) canvas.height=h;
+
 }
 function mkVideo(src){
   const v=document.createElement('video');
@@ -61,9 +62,6 @@ function buildScene(){
   const xrScene=XR8.Threejs.xrScene();
   scene=xrScene.scene; camera=xrScene.camera;
 
-  video1=mkVideo('./animation_01.mp4');
-  video2=mkVideo('./animation_02.mp4');
-  video3=mkVideo('./animation_03.mp4');
 
   const mat1=makeAlphaMaterial(video1);
   const mat2=makeAlphaMaterial(video2);
@@ -81,7 +79,7 @@ function buildScene(){
   boxGroup.add(base);
 
   // Laterais esquerda e direita, usando os outros 2 vídeos
-  const sideH=0.62;
+  const sideH=floorD;
   const sideD=floorD;
 
   const leftWall=new THREE.Mesh(new THREE.PlaneGeometry(sideD,sideH),mat1);
@@ -94,21 +92,13 @@ function buildScene(){
   rightWall.rotation.y=-Math.PI/2;
   boxGroup.add(rightWall);
 
-  // leve guia visual de chão para ajudar no posicionamento inicial
-  const guide=new THREE.Mesh(
-    new THREE.RingGeometry(Math.max(floorW,floorD)*0.48, Math.max(floorW,floorD)*0.5, 48),
-    new THREE.MeshBasicMaterial({color:0xa5dc50, transparent:true, opacity:0.18, side:THREE.DoubleSide})
-  );
-  guide.rotation.x=-Math.PI/2; guide.position.y=0.001;
-  boxGroup.add(guide);
-
   scene.add(boxGroup);
   startBtn.classList.add('hidden');
   resetBtn.classList.remove('hidden');
   status('Mova o celular lentamente e toque no chão/mesa para posicionar a caixa.');
 }
 
-function playAll(){[video1,video2,video3].forEach(v=>{ if(!v) return; try{v.currentTime=0;}catch(e){}; v.play().catch(()=>{}); });}
+function playAll(){[video1,video2,video3].forEach(v=>{ if(!v) return; try{v.currentTime=0;}catch(e){}; v.play().catch(e=>status('Erro ao reproduzir '+v.getAttribute('src')+': '+e.message)); });}
 function stopAll(){[video1,video2,video3].forEach(v=>{ if(!v) return; v.pause(); });}
 
 function initAR(){
@@ -123,7 +113,6 @@ function initAR(){
       {
         name:'beetle-world-v07',
         onStart:()=>buildScene(),
-        onCanvasSizeChange:()=>setupViewport(),
         onException:(e)=>status('Erro: '+(e && e.message ? e.message : e))
       }
     ]);
@@ -135,9 +124,15 @@ function onEngineReady(){ if(ready) return; ready=true; startBtn.disabled=false;
 window.XR8 ? onEngineReady() : window.addEventListener('xrloaded',onEngineReady);
 setTimeout(()=>{if(!ready)status('Motor não carregou. Verifique a conexão e recarregue a página.')},30000);
 
-startBtn.addEventListener('click',()=>{startBtn.disabled=true; initAR();});
+startBtn.addEventListener('click',()=>{
+  if(!ensurePortrait()){status('Vire o celular para a posição vertical.');return;}
+  startBtn.disabled=true;
+  video1=mkVideo('./animation_01.mp4'); video2=mkVideo('./animation_02.mp4'); video3=mkVideo('./animation_03.mp4');
+  [video1,video2,video3].forEach(v=>{v.addEventListener('error',()=>status('Falha ao carregar '+v.getAttribute('src')));v.play().catch(()=>{});});
+  initAR();
+});
 resetBtn.addEventListener('click',()=>{placed=false; if(boxGroup) boxGroup.visible=false; stopAll(); status('Toque novamente no chão/mesa para reposicionar a caixa.');});
-window.addEventListener('resize',setupViewport);
+// O motor XR8 controla o framebuffer durante a sessão.
 
 canvas.addEventListener('pointerup',(e)=>{
   if(!boxGroup || placed) return;
