@@ -1,0 +1,306 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR 14 / GLB</title><style>
+html,body{width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#111}
+body{margin:0;color:#fff;font:16px system-ui,Segoe UI,Roboto,sans-serif}
+canvas{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;display:block;touch-action:none;max-width:none!important;max-height:none!important}
+#ui{position:fixed;z-index:10;left:0;right:0;top:env(safe-area-inset-top,0px);padding:16px;pointer-events:none}
+#panel{max-width:min(92vw,420px);background:#111c;padding:12px 14px;border-radius:14px;backdrop-filter:blur(8px)}
+#title{font-weight:800;letter-spacing:.02em;margin-bottom:8px}
+#msg{line-height:1.15}
+#controls{position:fixed;z-index:10;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);display:flex;gap:10px;justify-content:flex-start;pointer-events:none}
+button{pointer-events:auto;background:#a5dc50;color:#111;border:0;border-radius:14px;padding:14px 18px;font-weight:800;font-size:16px;box-shadow:0 6px 24px rgba(0,0,0,.28)}
+button[disabled]{opacity:.6}
+.hidden{display:none!important}
+aside{box-sizing:border-box;position:fixed;right:0;top:0;bottom:0;width:336px;overflow:auto;padding:20px;background:#101318;border-left:1px solid #32383d;font-size:13px;color:#d9dfe5}
+aside header{font-weight:900;letter-spacing:2px}aside b,aside strong{color:#bdfe66}
+aside section{padding:14px 0;border-bottom:1px solid #30353c;margin-bottom:12px}
+aside button,aside input,aside select{font:inherit;color:#f4f6f7;background:#282e36;border:1px solid #3a424d;border-radius:6px;padding:7px;box-shadow:none;box-sizing:border-box}
+aside button{cursor:pointer;flex:auto}aside button:hover{color:#bdfe66;border-color:#bdfe66}
+aside select,#export{width:100%;margin:10px 0}#export{background:#bafa65;color:#13191f;font-weight:800;padding:12px}
+aside section>div:not(#fields){display:flex;gap:5px;margin:10px 0}
+aside input[type=number]{width:68px;margin:3px 4px}aside p,aside small{color:#aeb7c4;line-height:1.5}aside p{margin:9px 0 2px}aside small{display:block;font-size:12px}
+@media(max-width:759px){aside{width:100%;height:42dvh;top:auto;padding:12px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
+<canvas id="camera"></canvas>
+<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR 14 / GLB</div><div id="msg">Carregando motor...</div><small id="diag"></small></div></div>
+<div id="controls"><button id="start" class="hidden" disabled>Iniciar câmera</button><button id="reset" class="hidden">Reencontrar arte</button></div>
+<script type="module">
+import * as THREE from 'three';
+window.THREE={...THREE};
+const layout={"modelos":[{"arquivo":"computador-webar-final.glb","tamanho":0.052,"posicao":[0,-0.006,0],"rotacao":[0,0,0]}],"ref":{"d":10,"h":10}};//ENDLAYOUT
+const {modelos,ref}=layout;
+let original;
+let objetos=[];
+async function carregar(cfg,Loader,url){
+ const gltf=await new Loader().loadAsync(url||'./'+encodeURIComponent(cfg.arquivo));
+ const root=gltf.scene, mixer=new THREE.AnimationMixer(root);
+ const clip=gltf.animations[0];
+ const bounds=new THREE.Box3();
+ if(clip){
+  const action=mixer.clipAction(clip);
+  action.setLoop(THREE.LoopRepeat,Infinity).play();
+  for(let i=0;i<24;i++){
+   mixer.setTime(clip.duration*i/24);
+   bounds.union(new THREE.Box3().setFromObject(root));
+  }
+  mixer.setTime(0);
+ }else bounds.setFromObject(root);
+ const size=bounds.getSize(new THREE.Vector3());
+ const maior=Math.max(size.x,size.y,size.z);
+ if(!(maior>0&&Number.isFinite(maior)))throw Error('Geometria inválida em '+cfg.arquivo);
+ const pivot=new THREE.Group(), centro=new THREE.Group();
+ centro.add(root);centro.position.copy(bounds.getCenter(new THREE.Vector3())).negate();
+ pivot.add(centro);pivot.scale.setScalar(cfg.tamanho/maior);
+ pivot.position.fromArray(cfg.posicao);pivot.rotation.set(...cfg.rotacao);
+ return {pivot,mixer};
+}
+function montar(){
+ for(const obj of objetos)content.add(obj.pivot);
+ const key=new THREE.DirectionalLight(0xfff6ef,2.1);key.position.set(3,6,4);
+ const rim=new THREE.DirectionalLight(0xb9dfff,1.1);rim.position.set(-4,3,-3);
+ scene.add(key,rim,new THREE.HemisphereLight(0xffffff,0xd8d9ec,1.65));
+}
+let anterior=0;
+function animar(){
+ const now=performance.now(),dt=Math.min(.1,(now-(anterior||now))/1000);anterior=now;
+ for(const obj of objetos)obj.mixer.update(dt);
+}
+async function previa(Loader){
+ const [{OrbitControls},{TransformControls}]=await Promise.all(['OrbitControls','TransformControls'].map(n=>import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/'+n+'.js')));
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x181c22);
+ camera=new THREE.PerspectiveCamera(36,1,.0005,20);
+ content=new THREE.Group();scene.add(content);montar();
+ const $=id=>document.getElementById(id);
+ $('ui').hidden=true;
+ const panel=document.createElement('aside');document.body.append(panel);
+ panel.innerHTML=`<header>BEETLE <b>/</b> STUDIO AR　 14</header>
+ <section><strong>Cena</strong><select id="list"></select>
+ <div><button id="add">+ GLB</button><button id="copy">Duplicar</button><button id="del">Excluir</button></div>
+ <input type="file" hidden multiple accept=".glb" id="files"></section>
+ <section><div><button id="move">Mover</button><button id="turn">Girar</button><button id="off">Ocultar eixos</button></div>
+ <div id="fields"></div><button id="restore">Restaurar objeto</button></section>
+ <section><label><input id="show" type="checkbox" checked> Lata de referência</label>
+ <div><label>Ø cm <input id="diam" type="number" min="1" max="50"></label><label>Altura cm <input id="height" type="number" min="1" max="50"></label></div>
+ <div><button id="front">Frente</button><button id="side">Lado</button><button id="top">Topo</button><button id="pause">Pausar</button></div></section>
+ <small>Arraste o fundo para orbitar e use a roda para aproximar. Z positivo traz o objeto para a frente. O centro do adesivo é a origem.</small>
+ <button id="export">Baixar lata14.html</button><small id="note">Publique o HTML junto com os GLBs. Arquivos locais ficam no seu dispositivo.</small>`;
+ const orbit=new OrbitControls(camera,canvas),gizmo=new TransformControls(camera,canvas);
+ gizmo.setSize(.68);scene.add(gizmo);
+ gizmo.addEventListener('dragging-changed',e=>orbit.enabled=!e.value);
+ const can=new THREE.Group();scene.add(can);
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,80),new THREE.MeshStandardMaterial({color:0x8b2834,roughness:.5}));
+ const label=new THREE.Mesh(new THREE.PlaneGeometry(.06,.06),new THREE.MeshBasicMaterial({map:new THREE.TextureLoader().load('porco10.jpg',t=>t.colorSpace=THREE.SRGBColorSpace)}));
+ label.position.z=.0001;can.add(body,label);
+ const grid=new THREE.GridHelper(.5,50,0x69727b,0x343a44);can.add(grid);
+ function dims(){
+ const r=ref.d/200,h=ref.h/100;
+ body.scale.set(r,h,r);body.position.z=-r;grid.position.y=-h/2;grid.position.z=-r;
+ }
+ for(const [id,k] of [['diam','d'],['height','h']]){
+ $(id).value=ref[k];$(id).onchange=()=>{ref[k]=Math.max(1,Math.min(50,+$(id).value));$(id).value=ref[k];dims()};
+ }
+ dims();$('show').onchange=()=>can.visible=$('show').checked;
+ function resize(){
+ const mobile=innerWidth<760,w=mobile?innerWidth:innerWidth-panel.offsetWidth,h=mobile?innerHeight-panel.offsetHeight:innerHeight;
+ canvas.style.setProperty('width',w+'px','important');canvas.style.setProperty('height',h+'px','important');
+ renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+ }
+ resize();window.addEventListener('resize',resize);
+ function view(x,y,z){const d=.31/Math.min(1,camera.aspect);orbit.target.set(0,0,-ref.d/200);camera.position.set(x*d,y*d,z*d).add(orbit.target);orbit.update()}
+ $('front').onclick=()=>view(0,0,1);$('side').onclick=()=>view(1,0,0);$('top').onclick=()=>view(0,1,.0001);$('front').click();
+ let i=0,playing=true;const local=new Map(),fields=[];
+ const round=n=>Number(n.toFixed(3));
+ function refresh(){
+ const p=objetos[i].pivot,c=modelos[i];c.posicao=p.position.toArray();c.rotacao=p.rotation.toArray().slice(0,3);
+ const values=[...c.posicao.map(x=>x*100),...c.rotacao.map(THREE.MathUtils.radToDeg),c.tamanho*100];
+ fields.forEach((el,j)=>el.value=round(values[j]));
+ }
+ for(let j=0;j<7;j++){
+ if(j%3===0)$('fields').insertAdjacentHTML('beforeend','<p>'+['Posição · cm','Rotação · graus','Tamanho · cm'][j/3]+'</p>');
+ const l=document.createElement('label');l.textContent=j===6?'↔':'XYZ'[j%3];const el=document.createElement('input');el.type='number';el.step=j>=3&&j<6?1:.1;
+ l.append(el);$('fields').append(l);fields.push(el);
+ el.oninput=()=>{if(!el.value||!Number.isFinite(+el.value))return;const v=+el.value,p=objetos[i].pivot,c=modelos[i];
+ if(j<3)p.position.setComponent(j,v/100);else if(j<6)p.rotation['xyz'[j-3]]=THREE.MathUtils.degToRad(v);else if(v>0){p.scale.multiplyScalar(v/100/c.tamanho);c.tamanho=v/100}
+ c.posicao=p.position.toArray();c.rotacao=p.rotation.toArray().slice(0,3)};
+ el.onchange=refresh;
+ }
+ gizmo.addEventListener('objectChange',refresh);
+ function select(n){
+ i=n;$('list').replaceChildren(...modelos.map((m,k)=>new Option((k+1)+' · '+m.arquivo,k)));$('list').selectedIndex=i;
+ gizmo.attach(objetos[i].pivot);$('del').disabled=modelos.length===1;refresh();
+ }
+ $('list').onchange=e=>select(+e.target.value);select(0);
+ $('move').onclick=()=>{gizmo.visible=true;gizmo.enabled=true;gizmo.setMode('translate')};
+ $('turn').onclick=()=>{gizmo.visible=true;gizmo.enabled=true;gizmo.setMode('rotate')};
+ $('off').onclick=()=>{gizmo.visible=false;gizmo.enabled=false};
+ $('restore').onclick=()=>{const p=objetos[i].pivot;p.position.set(0,0,0);p.rotation.set(0,0,0);p.scale.multiplyScalar(.052/modelos[i].tamanho);modelos[i].tamanho=.052;refresh()};
+ $('pause').onclick=()=>{playing=!playing;$('pause').textContent=playing?'Pausar':'Retomar'};
+ $('del').onclick=()=>{if(modelos.length<2)return;content.remove(objetos[i].pivot);objetos.splice(i,1);modelos.splice(i,1);select(0)};
+ async function insert(c){
+ try{const obj=await carregar(c,Loader,local.get(c.arquivo));objetos.push(obj);modelos.push(c);content.add(obj.pivot);select(objetos.length-1);$('note').textContent='Incluído: '+c.arquivo+' · Publique também o GLB.'}
+ catch(e){$('note').textContent='Falha ao abrir '+c.arquivo+' · '+e.message}
+ }
+ $('copy').onclick=()=>{const c=structuredClone(modelos[i]);c.posicao[0]+=.045;insert(c)};
+ $('add').onclick=()=>$('files').click();
+ $('files').onchange=async e=>{for(const file of e.target.files){
+ if(modelos.some(m=>m.arquivo===file.name)){$('note').textContent='Esse nome já existe. Use Duplicar ou renomeie o arquivo.';continue}
+ local.set(file.name,URL.createObjectURL(file));await insert({arquivo:file.name,tamanho:.052,posicao:[.06,0,0],rotacao:[0,0,0]});
+ }e.target.value=''};
+ $('export').onclick=()=>{
+ const out=original.replace(/const layout=.+?;\/\/ENDLAYOUT/,()=> 'const layout='+JSON.stringify({modelos,ref}).replaceAll('<','\\u003c')+';//ENDLAYOUT');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'text/html'}));a.download='lata14.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ };
+ renderer.setAnimationLoop(()=>{if(playing)animar();renderer.render(scene,camera)});
+}
+const msg=document.getElementById('msg');
+const startBtn=document.getElementById('start');
+const resetBtn=document.getElementById('reset');
+const canvas=document.getElementById('camera');
+let scene,camera,boxGroup,ready=false,placed=false;
+
+let tracked=false, trackingOK=true, samples=[], desired=null, content, lastFrame=0, lastSeen=0;
+const TARGET='porco10';
+let targetWidth=1;
+let scanReady=false;
+function scanEvent({detail}={}){scanReady=true;const targets=detail?.imageTargets;const item=Array.isArray(targets)?targets.find(t=>t.name===TARGET):targets;targetWidth=item?.geometry?.scaledWidth||1;if(!placed)status('Marcador carregado. Aponte para o rosto do porquinho.');}
+const targetData={name:TARGET,type:'PLANAR',imagePath:new URL('./porco10.jpg',location.href).href,metadata:null,properties:{left:0,top:0,width:640,height:640,originalWidth:640,originalHeight:640,isRotated:false}};
+// Unidade interna relativa à largura do rosto.
+const MARKER_METERS=.06;
+// Coordinates relative to the camera: remove jitter in target depth and tilt.
+const LOWER=0;
+function median(key){
+ const a=samples.map(v=>v[key]).sort((a,b)=>a-b);
+ return (a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2;
+}
+function targetPose({detail:d}){
+ if(!boxGroup||!d||d.name!==TARGET||!d.position)return;
+ camera.updateMatrixWorld(true);
+ const p=camera.worldToLocal(new THREE.Vector3(d.position.x,d.position.y,d.position.z));
+ const width=Number(d.scaledWidth||d.geometry?.scaledWidth||targetWidth||1)*Number(d.scale??1);
+ if(![p.x,p.y,p.z,width].every(Number.isFinite)||p.z>=-1e-6||width<=0)return;
+ const depth=-p.z;
+ if(!tracked||performance.now()-lastSeen>250)samples=[];
+ lastSeen=performance.now();tracked=true;
+ samples.push({x:p.x/depth,y:p.y/depth,w:width/depth});
+ if(samples.length>3)samples.shift();
+ if(samples.length<3)return;
+ const w=median('w');
+ desired={x:median('x'),y:median('y')-LOWER*w,w};
+ if(!placed){
+  placed=true;boxGroup.visible=true;
+  document.getElementById('ui').style.display='none';
+  updateAnchor(true);
+ }
+}
+function targetLost(){tracked=false;samples=[];desired=null;}
+function follow(value,goal,unit,dt,fast){
+ const err=Math.abs(value-goal)/unit;
+ if(err<=.006)return value;
+ const rate=4+fast*Math.min(1,(err-.006)/.095);
+ return value+(goal-value)*(1-Math.exp(-dt*rate))*(1-.006/err);
+}
+function updateAnchor(initial=false){
+ const now=performance.now(),dt=Math.min(.1,(now-(lastFrame||now))/1000);lastFrame=now;
+ if(!boxGroup||!placed)return;
+ if(tracked&&now-lastSeen>350)targetLost();
+ const e=camera.projectionMatrix.elements,fx=Math.abs(e[0]),fy=Math.abs(e[5]);
+ if(!(fx>0&&fy>0))return;
+ const g=boxGroup,depth=Math.max(camera.near*4,Math.min(1,camera.far*.5));
+ const span=Math.min(1/fx,1/fy);
+ const extent=Math.max(.046,...modelos.map(m=>Math.hypot(...m.posicao)+m.tamanho*.87));
+ const cap=Math.min(.88*span,.55)/extent;
+ let u=g.scale.x/depth;
+ if(desired){
+  const goal=Math.min(cap,desired.w/MARKER_METERS);
+  u=initial?goal:follow(u,goal,goal,dt,14);
+ }
+ u=Math.min(u,cap);g.scale.setScalar(u*depth);
+ g.position.z=-depth;g.quaternion.identity();
+ for(const [axis,f,offset] of [['x',fx,e[8]],['y',fy,e[9]]]){
+  const center=offset/f,limit=Math.max(0,1/f-extent*u*Math.hypot(1,1/f));
+  let v=g.position[axis]/depth;
+  if(desired)v=initial?desired[axis]:follow(v,desired[axis],u*MARKER_METERS,dt,32);
+  else if(now-lastSeen>900)v+=(center-v)*(1-Math.exp(-dt*1.8));
+  g.position[axis]=depth*Math.max(center-limit,Math.min(center+limit,v));
+ }
+}
+function status(t){msg.textContent=t;if(/Erro|Falha/.test(t))document.getElementById('ui').style.display='block'}
+function ensurePortrait(){return window.innerHeight>=window.innerWidth}
+function setupViewport(){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=Math.max(1,Math.round(window.innerWidth*dpr));
+  const h=Math.max(1,Math.round(window.innerHeight*dpr));
+  if(canvas.width!==w) canvas.width=w;
+  if(canvas.height!==h) canvas.height=h;
+
+}
+
+function buildScene(){
+ ({scene,camera}=XR8.Threejs.xrScene());
+ if(!camera.parent)scene.add(camera);
+ boxGroup=new THREE.Group();camera.add(boxGroup);boxGroup.visible=false;
+ content=new THREE.Group();boxGroup.add(content);
+ montar();
+}
+function animateFrame(data){
+ updateAnchor();
+ if(placed)animar();
+}
+function initAR(){
+  if(!ensurePortrait()){status('Vire o celular para a posição vertical.'); startBtn.disabled=false; return;}
+  setupViewport();
+  try{
+    XR8.XrController.configure({disableWorldTracking:true,imageTargetData:[targetData],imageTargets:[TARGET]});
+    XR8.addCameraPipelineModules([
+      XR8.GlTextureRenderer.pipelineModule(),
+      XR8.Threejs.pipelineModule(),
+      XR8.XrController.pipelineModule(),
+      {
+        name:'beetle-lata-v14',
+        onStart:()=>buildScene(),
+        onUpdate:animateFrame,
+        listeners:[{event:'reality.imagescanning',process:scanEvent},{event:'reality.imageloading',process:()=>status('Carregando rosto...')},{event:'reality.trackingstatus',process:({detail})=>{if(detail?.status)trackingOK=detail.status==='NORMAL';}},{event:'reality.imagefound',process:targetPose},{event:'reality.imageupdated',process:targetPose},{event:'reality.imagelost',process:targetLost}],
+        onException:(e)=>status('Erro: '+(e && e.message ? e.message : e))
+      }
+    ]);
+    XR8.run({canvas, allowedDevices: XR8.XrConfig.device().ANY});
+  }catch(e){status('Erro ao iniciar: '+e.message); startBtn.disabled=false;startBtn.classList.remove("hidden");}
+}
+
+let launching=false;
+function launch(){
+ if(!ready||launching)return;
+ if(!ensurePortrait()){status('Vire o celular para a posição vertical.');return;}
+ launching=true;startBtn.classList.add('hidden');status('Iniciando câmera...');
+ initAR();
+ setTimeout(()=>{if(!boxGroup){startBtn.disabled=false;startBtn.classList.remove('hidden');status('Se a câmera não abriu, toque para tentar novamente.');}},12000);
+}
+function onEngineReady(){if(ready)return;ready=true;launch();}
+window.addEventListener('resize',()=>{if(!launching)launch();});
+// A tentativa manual ocorre no gesto do usuário, sem recarregar a página.
+startBtn.onclick=(e)=>{e.stopImmediatePropagation();try{if(XR8.isPaused && XR8.isPaused()) XR8.resume(); else {XR8.stop(); XR8.run({canvas,allowedDevices:XR8.XrConfig.device().ANY});}}catch(err){status('Autorize a câmera nas configurações do navegador e recarregue.');}};
+async function iniciar(){
+ status('Carregando modelo 3D…');
+ const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
+ objetos=await Promise.all(modelos.map(cfg=>carregar(cfg,GLTFLoader)));
+ if(new URLSearchParams(location.search).has('preview')){original='<!doctype html>'+document.documentElement.outerHTML;return previa(GLTFLoader);}
+ status('Carregando realidade aumentada…');
+ window.addEventListener('xrloaded',onEngineReady,{once:true});
+ const engine=document.createElement('script');
+ engine.crossOrigin='anonymous';engine.dataset.preloadChunks='slam';
+ engine.src='https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js';
+ engine.onerror=()=>status('Erro ao carregar o 8th Wall.');
+ document.head.appendChild(engine);
+setTimeout(()=>{if(!ready)status('Motor não carregou. Verifique a conexão e recarregue a página.')},30000);
+}
+iniciar().catch(e=>status('Erro ao carregar a cena. Confira computador-webar-final.glb e a conexão. '+e.message));
+resetBtn.addEventListener('click',()=>{placed=false;tracked=false;samples=[];desired=null;if(boxGroup)boxGroup.visible=false;status('Aponte novamente para o porquinho.');});
+// O motor XR8 controla o framebuffer durante a sessão.
+
+
+</script>
+<!-- This product includes the XR Engine software developed by Niantic Spatial, Inc. Copyright © 2026 Niantic Spatial, Inc. All rights reserved. License: https://github.com/8thwall/engine/blob/main/LICENSE -->
+</body></html>
