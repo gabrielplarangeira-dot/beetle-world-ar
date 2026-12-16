@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR 20 / NATAL</title><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR 21 / NATAL</title><style>
 html,body{width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#111}
 body{margin:0;color:#fff;font:16px system-ui,Segoe UI,Roboto,sans-serif}
 canvas{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;display:block;touch-action:none;max-width:none!important;max-height:none!important}
@@ -23,12 +23,12 @@ aside input[type=number]{width:68px;margin:3px 4px}aside p,aside small{color:#ae
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head><body>
 <canvas id="camera"></canvas>
-<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR 20 / NATAL</div><div id="msg">Carregando motor...</div><small id="diag"></small></div></div>
+<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR 21 / NATAL</div><div id="msg">Carregando motor...</div><small id="diag"></small></div></div>
 <div id="controls"><button id="start" class="hidden" disabled>Iniciar câmera</button><button id="reset" class="hidden">Reencontrar arte</button></div>
 <script type="module">
 import * as THREE from 'three';
 window.THREE={...THREE};
-const layout={"ref":{"d":5.729577951308232,"h":5.538461538461538,"overlap":1},"modelos":[{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[0.0,0,0.05064789],"rotacao":[0,0.0,0],"fase":0.0},{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[0.05064789,0,0.0],"rotacao":[0,1.5707963267948966,0],"fase":0.25},{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[0.0,0,-0.05064789],"rotacao":[0,3.141592653589793,0],"fase":0.5},{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[-0.05064789,0,-0.0],"rotacao":[0,4.71238898038469,0],"fase":0.75}]};//ENDLAYOUT
+const layout={"ref":{"d":5.729577951308232,"h":5.538461538461538,"overlap":1},"modelos":[{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[0.0,0.005538461538461538,0.05064789],"rotacao":[0,0.0,0],"fase":0.0},{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[0.05064789,0.005538461538461538,0.0],"rotacao":[0,1.5707963267948966,0],"fase":0.25},{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[0.0,0.005538461538461538,-0.05064789],"rotacao":[0,3.141592653589793,0],"fase":0.5},{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[-0.05064789,0.005538461538461538,-0.0],"rotacao":[0,4.71238898038469,0],"fase":0.75}]};//ENDLAYOUT
 const {modelos,ref}=layout;
 let original;
 let objetos=[];
@@ -80,7 +80,7 @@ async function previa(Loader){
  const $=id=>document.getElementById(id);
  $('ui').hidden=true;
  const panel=document.createElement('aside');document.body.append(panel);
- panel.innerHTML=`<header>BEETLE <b>/</b> STUDIO AR　 20</header>
+ panel.innerHTML=`<header>BEETLE <b>/</b> STUDIO AR　 21</header>
  <section><strong>Cena</strong><select id="list"></select>
  <div><button id="add">+ GLB</button><button id="copy">Duplicar</button><button id="del">Excluir</button></div>
  <input type="file" hidden multiple accept=".glb" id="files"></section>
@@ -245,7 +245,7 @@ function targetPose({detail:d}){
  goal=null;lockedFace=active;
  boxGroup.position.copy(p);boxGroup.rotation.set(0,yawGoal,0);boxGroup.scale.setScalar(scale);
  boxGroup.visible=true;placed=true;recovering=false;ui.style.display='none';samples=[];
- hint('V20 · '+content.children.length+' objetos · '+active);
+ hint('V21 · '+content.children.length+' objetos · '+active);
  clearTimeout(tip);
  if(!debug)tip=setTimeout(()=>{if(placed&&trackingOK&&!recovering)ui.style.display='none'},1300);
 }
@@ -341,7 +341,7 @@ function initAR(){
       XR8.Threejs.pipelineModule(),
       XR8.XrController.pipelineModule(),
       {
-        name:'beetle-natal-v20',
+        name:'beetle-natal-v21',
         onStart:()=>buildScene(),
         onUpdate:animateFrame,
         listeners:[{event:'reality.imagescanning',process:scanEvent},{event:'reality.imageloading',process:()=>status('Carregando arte...')},{event:'reality.trackingstatus',process:tracking},{event:'reality.imagefound',process:targetPose},{event:'reality.imageupdated',process:targetPose},{event:'reality.imagelost',process:targetLost}],
