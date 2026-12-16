@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR 17 / NATAL</title><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beetle World AR 18 / NATAL</title><style>
 html,body{width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#111}
 body{margin:0;color:#fff;font:16px system-ui,Segoe UI,Roboto,sans-serif}
 canvas{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;display:block;touch-action:none;max-width:none!important;max-height:none!important}
@@ -23,18 +23,22 @@ aside input[type=number]{width:68px;margin:3px 4px}aside p,aside small{color:#ae
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head><body>
 <canvas id="camera"></canvas>
-<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR 17 / NATAL</div><div id="msg">Carregando motor...</div><small id="diag"></small></div></div>
+<div id="ui"><div id="panel"><div id="title">BEETLE / WORLD AR 18 / NATAL</div><div id="msg">Carregando motor...</div><small id="diag"></small></div></div>
 <div id="controls"><button id="start" class="hidden" disabled>Iniciar câmera</button><button id="reset" class="hidden">Reencontrar arte</button></div>
 <script type="module">
 import * as THREE from 'three';
 window.THREE={...THREE};
-const layout={"modelos":[{"arquivo":"computador-webar-final.glb","tamanho":0.067,"posicao":[0,0,0.027],"rotacao":[0,0,0]}],"ref":{"d":10,"h":10,"overlap":1}};//ENDLAYOUT
+const layout={"ref":{"d":5.729577951308232,"h":5.538461538461538,"overlap":1},"modelos":[{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[0.0,0,0.019],"rotacao":[0,0.0,0]},{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[0.0476479,0,-0.0286479],"rotacao":[0,1.5707963267948966,0]},{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[0.0,0,-0.0762958],"rotacao":[0,3.141592653589793,0]},{"arquivo":"computador-webar-final.glb","tamanho":0.037,"posicao":[-0.0476479,0,-0.0286479],"rotacao":[0,4.71238898038469,0]}]};//ENDLAYOUT
 const {modelos,ref}=layout;
 let original;
 let objetos=[];
+const assets=new Map();
+const cloneLib=import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js');
 async function carregar(cfg,Loader,url){
- const gltf=await new Loader().loadAsync(url||'./'+encodeURIComponent(cfg.arquivo));
- const root=gltf.scene, mixer=new THREE.AnimationMixer(root);
+ const key=url||'./'+encodeURIComponent(cfg.arquivo);
+ if(!assets.has(key))assets.set(key,new Loader().loadAsync(key));
+ const [gltf,utils]=await Promise.all([assets.get(key),cloneLib]);
+ const root=utils.clone(gltf.scene), mixer=new THREE.AnimationMixer(root);
  const clip=gltf.animations[0];
  const bounds=new THREE.Box3();
  if(clip){
@@ -76,14 +80,14 @@ async function previa(Loader){
  const $=id=>document.getElementById(id);
  $('ui').hidden=true;
  const panel=document.createElement('aside');document.body.append(panel);
- panel.innerHTML=`<header>BEETLE <b>/</b> STUDIO AR　 17</header>
+ panel.innerHTML=`<header>BEETLE <b>/</b> STUDIO AR　 18</header>
  <section><strong>Cena</strong><select id="list"></select>
  <div><button id="add">+ GLB</button><button id="copy">Duplicar</button><button id="del">Excluir</button></div>
  <input type="file" hidden multiple accept=".glb" id="files"></section>
  <section><div><button id="move">Mover</button><button id="turn">Girar</button><button id="off">Ocultar eixos</button></div>
  <div id="fields"></div><button id="restore">Restaurar objeto</button></section>
  <section><label><input id="show" type="checkbox" checked> Lata de referência</label>
- <div><label>Ø cm <input id="diam" type="number" min="1" max="50"></label><label>Altura cm <input id="height" type="number" min="1" max="50"></label></div>
+ <div><label>Volta cm <input step=".1" id="diam" type="number" min="1" max="50"></label><label>Altura cm <input step=".1" id="height" type="number" min="1" max="50"></label></div>
  <label>Sobreposição no B · cm <input id="overlap" type="number" min="0" max="4" step=".1"></label>
  <div><button id="front">Frente</button><button id="side">Lado</button><button id="top">Topo</button><button id="pause">Pausar</button></div></section>
  <small>Arraste o fundo para orbitar e use a roda para aproximar. Z positivo traz o objeto para a frente. O centro do painel do computador é a origem.</small>
@@ -105,7 +109,16 @@ async function previa(Loader){
  $('overlap').value=ref.overlap;
  $('overlap').onchange=()=>{ref.overlap=Math.max(0,Math.min(4,+$('overlap').value));$('overlap').value=ref.overlap;dims()};
  for(const [id,k] of [['diam','d'],['height','h']]){
- $(id).value=ref[k];$(id).onchange=()=>{ref[k]=Math.max(1,Math.min(50,+$(id).value));$(id).value=ref[k];dims()};
+ const factor=k==='d'?Math.PI:1;
+ $(id).value=roundDim(ref[k]*factor);
+ function roundDim(v){return Math.round(v*100)/100}
+ $(id).onchange=()=>{
+ const old=ref[k];ref[k]=Math.max(1,Math.min(50,+$(id).value))/factor;
+ if(k==='d')objetos.forEach(({pivot},j)=>{
+ const ratio=ref[k]/old;pivot.position.multiplyScalar(ratio);pivot.scale.multiplyScalar(ratio);
+ modelos[j].posicao=pivot.position.toArray();modelos[j].tamanho*=ratio;
+ });
+ $(id).value=roundDim(ref[k]*factor);dims();refresh()};
  }
  dims();$('show').onchange=()=>can.visible=$('show').checked;
  function resize(){
@@ -114,7 +127,7 @@ async function previa(Loader){
  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
  }
  resize();window.addEventListener('resize',resize);
- function view(x,y,z){const d=.31/Math.min(1,camera.aspect);orbit.target.set(0,0,-ref.d/200);camera.position.set(x*d,y*d,z*d).add(orbit.target);orbit.update()}
+ function view(x,y,z){const d=ref.d*.031/Math.min(1,camera.aspect);orbit.target.set(0,0,-ref.d/200);camera.position.set(x*d,y*d,z*d).add(orbit.target);orbit.update()}
  $('front').onclick=()=>view(0,0,1);$('side').onclick=()=>view(1,0,0);$('top').onclick=()=>view(0,1,.0001);$('front').click();
  let i=0,playing=true;const local=new Map(),fields=[];
  const round=n=>Number(n.toFixed(3));
@@ -141,7 +154,7 @@ async function previa(Loader){
  $('move').onclick=()=>{gizmo.visible=true;gizmo.enabled=true;gizmo.setMode('translate')};
  $('turn').onclick=()=>{gizmo.visible=true;gizmo.enabled=true;gizmo.setMode('rotate')};
  $('off').onclick=()=>{gizmo.visible=false;gizmo.enabled=false};
- $('restore').onclick=()=>{const p=objetos[i].pivot;p.position.set(0,0,0);p.rotation.set(0,0,0);p.scale.multiplyScalar(.052/modelos[i].tamanho);modelos[i].tamanho=.052;refresh()};
+ $('restore').onclick=()=>{const p=objetos[i].pivot;p.position.set(0,0,0);p.rotation.set(0,0,0);p.scale.multiplyScalar(.037/modelos[i].tamanho);modelos[i].tamanho=.037;refresh()};
  $('pause').onclick=()=>{playing=!playing;$('pause').textContent=playing?'Pausar':'Retomar'};
  $('del').onclick=()=>{if(modelos.length<2)return;content.remove(objetos[i].pivot);objetos.splice(i,1);modelos.splice(i,1);select(0)};
  async function insert(c){
@@ -178,6 +191,7 @@ function scanEvent({detail}={}){
  for(const t of Array.isArray(ts)?ts:[ts])if(t?.name)widths[t.name]=t.geometry?.scaledWidth;
  if(!placed)status('Enquadre o computador, o texto, o brinde ou a estrela.');
 }
+let goal=null,frameAt=0;
 const MARKER_METERS=ref.h*.0075;
 // World coordinates. The artwork seeds a stationary anchor, not a screen overlay.
 let recovering=false, lastTap=-Infinity, pausedAt=0;
@@ -196,15 +210,15 @@ function targetPose({detail:d}){
  }
  if(!tracked||now-lastSeen>400)samples=[];
  tracked=true;lastSeen=now;
- if(placed&&!recovering)return;
+ 
  const {x,y,z}=d.position, w=Number(d.scaledWidth||d.geometry?.scaledWidth||widths[d.name]||.75)*Number(d.scale??1);
  const q=new THREE.Quaternion(d.rotation.x,d.rotation.y,d.rotation.z,d.rotation.w).normalize();
  const normal=new THREE.Vector3(0,0,1).applyQuaternion(q);
  if(![x,y,z,w,normal.x,normal.y,normal.z].every(Number.isFinite)||w<=0||Math.abs(normal.y)>.85)return;
  const yaw=Math.atan2(normal.x,normal.z);
  samples.push({x,y,z,w,s:Math.sin(yaw),c:Math.cos(yaw),time:now});
- if(samples.length>24)samples.shift();
- if(samples.length<7||now-samples[0].time<180){
+ if(samples.length>9)samples.shift();
+ if(samples.length<(placed?4:7)||now-samples[0].time<(placed?65:145)){
  if(!placed)status('Mantenha a arte inteira no quadro por um instante.');return;
  }
  const size=median('w'),p=new THREE.Vector3(median('x'),median('y'),median('z'));
@@ -219,18 +233,36 @@ function targetPose({detail:d}){
  const r=radius*size/MARKER_METERS;
  p.x+=r*(Math.sin(angle-delta)-Math.sin(angle));
  p.z+=r*(Math.cos(angle-delta)-Math.cos(angle));
- boxGroup.position.copy(p);
- boxGroup.rotation.set(0,angle-delta,0);
- boxGroup.scale.setScalar(size/MARKER_METERS);
- boxGroup.visible=true;placed=true;recovering=false;ui.style.display='none';samples=[];
- const face={crt:'Computador',brinde:'Brinde',texto:'Out of Office',estrela:'B com estrela'}[active];
- if(debug)hint(face+' · '+Math.round(delta*180/Math.PI)+'° · 2 toques para recalibrar');
- else if(active!=='crt'){
-  hint('Lata reconhecida. Mova o celular até o lado do computador.');
-  clearTimeout(tip);tip=setTimeout(()=>{if(placed&&!recovering&&trackingOK)ui.style.display='none'},3400);
+ const yawGoal=angle-delta, scale=size/MARKER_METERS;
+ if(placed&&!recovering){
+  const ratio=scale/boxGroup.scale.x;
+  const turn=Math.abs(wrap(yawGoal-boxGroup.rotation.y));
+  if(ratio<.52||ratio>1.9||turn>.56||p.distanceTo(boxGroup.position)>size*.68)return;
+  goal={p,yaw:yawGoal,scale,time:now};
+  return;
  }
+ goal=null;
+ boxGroup.position.copy(p);boxGroup.rotation.set(0,yawGoal,0);boxGroup.scale.setScalar(scale);
+ boxGroup.visible=true;placed=true;recovering=false;ui.style.display='none';samples=[];
+ if(debug)hint(active+' · V18 · 2 toques para recalibrar');
 }
-function targetLost(event){if(event?.detail?.name&&event.detail.name!==active)return;tracked=false;samples=[]}
+function wrap(a){return Math.atan2(Math.sin(a),Math.cos(a))}
+function correction(error,dead,dt,rate){
+ const e=Math.abs(error);
+ return e<=dead?0:(1-dead/e)*(1-Math.exp(-dt*rate));
+}
+function refine(now){
+ const dt=Math.min(.08,(now-frameAt)/1000);frameAt=now;
+ if(!goal||!placed||recovering||!trackingOK||now-goal.time>180)return;
+ const g=boxGroup,u=g.scale.x;
+ const dist=g.position.distanceTo(goal.p)/(u*MARKER_METERS);
+ const a=wrap(goal.yaw-g.rotation.y);
+ const next=u+(goal.scale-u)*correction(goal.scale/u-1,.015,dt,6);
+ g.position.lerp(goal.p,correction(dist,.012,dt,dist>.09?10:3));
+ g.rotation.y+=a*correction(a,.035,dt,3);
+ g.scale.setScalar(next);
+}
+function targetLost(event){if(event?.detail?.name&&event.detail.name!==active)return;goal=null;tracked=false;samples=[]}
 function tracking({detail}){
  if(!detail?.status)return;
  const ok=detail.status==='NORMAL';
@@ -243,6 +275,7 @@ function tracking({detail}){
  else hint('Enquadre o rótulo.');
 }
 function updateAnchor(){
+ refine(performance.now());
  if(!trackingOK&&performance.now()-pausedAt>600){
  if(boxGroup)boxGroup.visible=false;
  hint('Rastreamento limitado. Volte a mostrar a lata e a mesa.');
@@ -261,7 +294,7 @@ canvas.addEventListener('pointerdown',ev=>{
 function status(t){msg.textContent=t;if(/Erro|Falha/.test(t))document.getElementById('ui').style.display='block'}
 function ensurePortrait(){return window.innerHeight>=window.innerWidth}
 function setupViewport(){
-  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const dpr=Math.min(window.devicePixelRatio||1,1.4);
   const w=Math.max(1,Math.round(window.innerWidth*dpr));
   const h=Math.max(1,Math.round(window.innerHeight*dpr));
   if(canvas.width!==w) canvas.width=w;
@@ -297,7 +330,7 @@ function initAR(){
       XR8.Threejs.pipelineModule(),
       XR8.XrController.pipelineModule(),
       {
-        name:'beetle-natal-v17',
+        name:'beetle-natal-v18',
         onStart:()=>buildScene(),
         onUpdate:animateFrame,
         listeners:[{event:'reality.imagescanning',process:scanEvent},{event:'reality.imageloading',process:()=>status('Carregando arte...')},{event:'reality.trackingstatus',process:tracking},{event:'reality.imagefound',process:targetPose},{event:'reality.imageupdated',process:targetPose},{event:'reality.imagelost',process:targetLost}],
